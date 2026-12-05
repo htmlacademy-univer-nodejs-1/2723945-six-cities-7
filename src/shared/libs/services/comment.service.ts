@@ -18,11 +18,6 @@ export class DefaultCommentService implements CommentService {
 
   public async create(comment: CreateCommentDto): Promise<CommentEntity> {
     const offerId = String(comment.offer);
-    const offer = await this.offerRepository.findById(offerId);
-
-    if (!offer) {
-      throw new Error('Offer not found');
-    }
 
     const newComment = await this.commentRepository.create({
       ...comment,
@@ -45,5 +40,9 @@ export class DefaultCommentService implements CommentService {
 
   public async findByOfferId(offerId: string): Promise<CommentEntity[]> {
     return this.commentRepository.findByOfferId(offerId);
+  }
+
+  public async deleteByOfferId(offerId: string): Promise<void> {
+    await this.commentRepository.deleteByOfferId(offerId);
   }
 }
