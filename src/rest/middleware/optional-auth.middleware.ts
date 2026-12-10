@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
+import { StatusCodes } from 'http-status-codes';
 import { Middleware } from './middleware.interface.js';
 import { TokenService } from '../../shared/libs/auth/index.js';
 import { UserService } from '../../shared/libs/services/index.js';
+import { HttpError } from '../filters/http-error.js';
 
 export class OptionalAuthMiddleware implements Middleware {
   constructor(
@@ -20,18 +22,23 @@ export class OptionalAuthMiddleware implements Middleware {
       return next();
     }
 
+    let userId: string;
+
     try {
       const token = authorization.slice(7);
-      const userId = await this.tokenService.verifyToken(token);
-      const user = await this.userService.findById(userId);
-
-      if (user) {
-        res.locals.user = user;
-      }
-
-      return next();
-    } catch (error) {
-      return next(error);
+      userId = await this.tokenService.verifyToken(token);
+    } catch {
+      return next(
+        new HttpError(StatusCodes.UNAUTHORIZED, 'Invalid token'),
+      );
     }
+
+    const user = await this.userService.findById(userId);
+
+    if (user) {
+      res.locals.user = user;
+    }
+
+    return next();
   }
 }

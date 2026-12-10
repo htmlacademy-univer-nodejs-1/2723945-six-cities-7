@@ -8,6 +8,7 @@ export interface OfferService extends DatabaseService<OfferEntity> {
   create(offer: CreateOfferDto): Promise<OfferEntity>;
   update(id: string, offer: UpdateOfferDto): Promise<OfferEntity | null>;
   findAll(count?: number, userId?: string): Promise<OfferEntity[]>;
+  findById(id: string, userId?: string): Promise<OfferEntity | null>;
   delete(id: string): Promise<OfferEntity | null>;
-  findPremiumByCity(city: City): Promise<OfferEntity[]>;
+  findPremiumByCity(city: City, userId?: string): Promise<OfferEntity[]>;
 }
