@@ -1,8 +1,10 @@
 import { Types } from 'mongoose';
 import { inject, injectable } from 'inversify';
+import { plainToInstance } from 'class-transformer';
+import { CommentRdo } from './dto/comment.rdo.js';
 import { Component } from '../../shared/types/index.js';
 import { Logger } from '../../shared/libs/logger/index.js';
-import {CommentService, OfferService, UserService} from '../../shared/libs/services/index.js';
+import { CommentService, OfferService, UserService } from '../../shared/libs/services/index.js';
 import { TokenService } from '../../shared/libs/auth/index.js';
 import { Controller } from './controller.js';
 import { Route } from './route.interface.js';
@@ -36,7 +38,14 @@ export class CommentController extends Controller {
         handler: async (req, res) => {
           const offerId = req.params.offerId as string;
           const comments = await this.commentService.findByOfferId(offerId);
-          this.ok(res, comments);
+
+          const commentsRdo = plainToInstance(
+            CommentRdo,
+            comments,
+            { excludeExtraneousValues: true },
+          );
+
+          this.ok(res, commentsRdo);
         },
       },
       {
@@ -58,7 +67,13 @@ export class CommentController extends Controller {
             offer: new Types.ObjectId(offerId),
           });
 
-          this.created(res, comment);
+          const commentRdo = plainToInstance(
+            CommentRdo,
+            comment,
+            { excludeExtraneousValues: true },
+          );
+
+          this.created(res, commentRdo);
         },
       },
     ];

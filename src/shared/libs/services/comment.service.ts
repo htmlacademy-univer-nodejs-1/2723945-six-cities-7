@@ -1,5 +1,5 @@
+import { Types } from 'mongoose';
 import { inject, injectable } from 'inversify';
-
 import { Component } from '../../types/index.js';
 import { CommentEntity } from '../models/index.js';
 import { CommentRepository, OfferRepository } from '../repositories/index.js';
@@ -19,15 +19,19 @@ export class DefaultCommentService implements CommentService {
   public async create(comment: CreateCommentDto): Promise<CommentEntity> {
     const offerId = String(comment.offer);
 
-    const newComment = await this.commentRepository.create({
-      ...comment,
-    });
+    const newComment = await this.commentRepository.create(comment);
 
-    const comments = await this.commentRepository.findByOfferId(offerId);
+    const populatedComment = await this.commentRepository.findByIdWithAuthor(
+      (newComment as CommentEntity & { _id: Types.ObjectId })._id.toString(),
+    );
+
+    const comments = await this.commentRepository.findAllByOfferId(offerId);
 
     const commentsCount = comments.length;
     const rating = Number(
-      (comments.reduce((sum, item) => sum + item.rating, 0) / commentsCount).toFixed(1)
+      (
+        comments.reduce((sum, item) => sum + item.rating, 0) / commentsCount
+      ).toFixed(1),
     );
 
     await this.offerRepository.update(offerId, {
@@ -35,7 +39,7 @@ export class DefaultCommentService implements CommentService {
       rating,
     });
 
-    return newComment;
+    return populatedComment ?? newComment;
   }
 
   public async findByOfferId(offerId: string): Promise<CommentEntity[]> {

@@ -12,9 +12,10 @@ import { Controller } from './controller.js';
 import { Route } from './route.interface.js';
 import { CreateOfferDto } from '../../shared/libs/services/dto/create-offer.dto.js';
 import { UpdateOfferDto } from '../../shared/libs/services/dto/update-offer.dto.js';
-import { City } from '../../types/city.type.js';
+import { City, CITY_NAMES } from '../../types/city.type.js';
 import { OfferPreviewRdo } from './dto/offer-preview.dto.js';
 import { OfferRdo } from './dto/offer.rdo.js';
+import { OfferDocument } from '../../shared/libs/models/index.js';
 import { ObjectIdMiddleware } from '../middleware/objectid.middleware.js';
 import { ValidateDtoMiddleware } from '../middleware/validate-dto.middleware.js';
 import { ExistMiddleware } from '../middleware/exist.middleware.js';
@@ -38,10 +39,24 @@ export class OfferController extends Controller {
   public getPremiumRouter(): Router {
     this.premiumRouter.get(
       '/cities/:city/premium-offers',
+      (req, res, next) => {
+        new OptionalAuthMiddleware(this.tokenService, this.userService)
+          .execute(req, res, next);
+      },
       asyncHandler(async (req, res) => {
-        const city = req.params.city;
+        const cityParam = req.params.city;
 
-        const offers = await this.offerService.findPremiumByCity(city as City);
+        if (!CITY_NAMES.includes(cityParam as City)) {
+          throw new HttpError(
+            StatusCodes.BAD_REQUEST,
+            'Invalid city',
+          );
+        }
+
+        const city = cityParam as City;
+        const userId = res.locals.user?._id.toString();
+
+        const offers = await this.offerService.findPremiumByCity(city, userId);
 
         const offersPreview = plainToInstance(
           OfferPreviewRdo,
@@ -65,9 +80,19 @@ export class OfferController extends Controller {
           new OptionalAuthMiddleware(this.tokenService, this.userService),
         ],
         handler: async (req, res) => {
-          const count = req.query.count
-            ? Number(req.query.count)
-            : undefined;
+          const countParam = req.query.count;
+          let count: number | undefined;
+
+          if (countParam !== undefined) {
+            count = Number(countParam);
+
+            if (!Number.isInteger(count) || count <= 0) {
+              throw new HttpError(
+                StatusCodes.BAD_REQUEST,
+                'Count must be a positive integer',
+              );
+            }
+          }
 
           const userId = res.locals.user?._id.toString();
           const offers = await this.offerService.findAll(count, userId);
@@ -99,9 +124,14 @@ export class OfferController extends Controller {
 
           const offer = await this.offerService.create(offerDto);
 
+          const offerWithFavorite = await this.offerService.findById(
+            (offer as OfferDocument)._id.toString(),
+            userId,
+          );
+
           const offerRdo = plainToInstance(
             OfferRdo,
-            offer,
+            offerWithFavorite,
             { excludeExtraneousValues: true },
           );
 
@@ -113,10 +143,14 @@ export class OfferController extends Controller {
         method: 'get',
         middlewares: [
           new ObjectIdMiddleware(),
+          new OptionalAuthMiddleware(this.tokenService, this.userService),
           new ExistMiddleware(this.offerService, 'offerId', 'offer'),
         ],
-        handler: async (_req, res) => {
-          const offer = res.locals.offer;
+        handler: async (req, res) => {
+          const offerId = req.params.offerId as string;
+          const userId = res.locals.user?._id.toString();
+
+          const offer = await this.offerService.findById(offerId, userId);
 
           const offerRdo = plainToInstance(
             OfferRdo,
@@ -149,7 +183,9 @@ export class OfferController extends Controller {
             );
           }
 
-          const updatedOffer = await this.offerService.update(offerId, offerData);
+          await this.offerService.update(offerId, offerData);
+
+          const updatedOffer = await this.offerService.findById(offerId, userId);
 
           const offerRdo = plainToInstance(
             OfferRdo,
