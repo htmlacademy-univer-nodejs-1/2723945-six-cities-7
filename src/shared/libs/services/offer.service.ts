@@ -17,25 +17,10 @@ export class DefaultOfferService implements OfferService {
     @inject(Component.UserService) private readonly userService: UserService,
   ) { }
 
-  public async create(offer: CreateOfferDto): Promise<OfferEntity> {
-    return this.offerRepository.create({
-      ...offer,
-      rating: 0,
-      commentsCount: 0,
-    });
-  }
-
-  public async update(id: string, offer: UpdateOfferDto): Promise<OfferEntity | null> {
-    return this.offerRepository.update(id, offer);
-  }
-
-  public async findById(id: string): Promise<OfferEntity | null> {
-    return this.offerRepository.findById(id);
-  }
-
-  public async findAll(count?: number, userId?: string): Promise<OfferEntity[]> {
-    const offers = await this.offerRepository.findAll(count);
-
+  private async addFavoriteStatus(
+    offers: OfferEntity[],
+    userId?: string,
+  ): Promise<OfferEntity[]> {
     const favoriteIds = userId
       ? new Set(await this.userService.findFavoriteOfferIds(userId))
       : new Set<string>();
@@ -50,6 +35,34 @@ export class DefaultOfferService implements OfferService {
     }) as OfferEntity[];
   }
 
+  public async create(offer: CreateOfferDto): Promise<OfferEntity> {
+    return this.offerRepository.create({
+      ...offer,
+      rating: 0,
+      commentsCount: 0,
+    });
+  }
+
+  public async update(id: string, offer: UpdateOfferDto): Promise<OfferEntity | null> {
+    return this.offerRepository.update(id, offer);
+  }
+
+  public async findById(id: string, userId?: string): Promise<OfferEntity | null> {
+    const offer = await this.offerRepository.findById(id);
+
+    if (!offer) {
+      return null;
+    }
+
+    const [result] = await this.addFavoriteStatus([offer], userId);
+    return result;
+  }
+
+  public async findAll(count?: number, userId?: string): Promise<OfferEntity[]> {
+    const offers = await this.offerRepository.findAll(count);
+    return this.addFavoriteStatus(offers, userId);
+  }
+
   public async delete(id: string): Promise<OfferEntity | null> {
     const deletedOffer = await this.offerRepository.delete(id);
 
@@ -60,7 +73,8 @@ export class DefaultOfferService implements OfferService {
     return deletedOffer;
   }
 
-  public async findPremiumByCity(city: City): Promise<OfferEntity[]> {
-    return this.offerRepository.findPremiumByCity(city);
+  public async findPremiumByCity(city: City, userId?: string): Promise<OfferEntity[]> {
+    const offers = await this.offerRepository.findPremiumByCity(city);
+    return this.addFavoriteStatus(offers, userId);
   }
 }

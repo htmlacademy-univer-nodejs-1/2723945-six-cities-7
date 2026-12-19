@@ -13,6 +13,7 @@ import {
   ArrayMaxSize,
   IsDate,
   ValidateNested,
+  IsDefined,
 } from 'class-validator';
 
 import {
@@ -83,6 +84,7 @@ export class CreateOfferDto {
 
   public author!: Ref<UserEntity>;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => LocationDto)
   public location!: LocationDto;

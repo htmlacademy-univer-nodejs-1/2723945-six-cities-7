@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { inject, injectable } from 'inversify';
+import cors from 'cors';
 import { Logger } from '../shared/libs/logger/index.js';
 import { Config, RestSchema } from '../shared/libs/config/index.js';
 import { Component } from '../shared/types/index.js';
@@ -28,6 +29,7 @@ export class RestApplication {
   ) { }
 
   private registerMiddleware(): void {
+    this.app.use(cors());
     this.app.use(express.json());
 
     this.app.use(

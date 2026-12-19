@@ -465,7 +465,7 @@ components:
           type: boolean
         rating:
           type: number
-          minimum: 1
+          minimum: 0
           maximum: 5
         commentsCount:
           type: integer
@@ -532,8 +532,6 @@ components:
         - previewImage
         - photos
         - isPremium
-        - isFavorite
-        - rating
         - housingType
         - bedrooms
         - maxAdults
@@ -566,12 +564,6 @@ components:
             format: uri
         isPremium:
           type: boolean
-        isFavorite:
-          type: boolean
-        rating:
-          type: number
-          minimum: 1
-          maximum: 5
         housingType:
           type: string
           enum:
@@ -632,12 +624,6 @@ components:
             format: uri
         isPremium:
           type: boolean
-        isFavorite:
-          type: boolean
-        rating:
-          type: number
-          minimum: 1
-          maximum: 5
         housingType:
           type: string
           enum:

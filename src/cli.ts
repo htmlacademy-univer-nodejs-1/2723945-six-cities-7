@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 
 import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import chalk from 'chalk';
-
 import { generateOffersFile } from './offer-generator.js';
 import { readOffersFromFileStream } from './tsv-file-reader.js';
-import { randomBytes } from 'node:crypto';
-
 import { restContainer } from './rest/rest-container.js';
 import { Component } from './shared/types/index.js';
 import { getMongoURI, createSHA256 } from './shared/helpers/index.js';
 import { DatabaseClient } from './shared/libs/database-client/index.js';
 import { UserService, DefaultOfferService } from './shared/libs/services/index.js';
 import { OfferEntity } from './shared/libs/models/index.js';
+import { RestConfig } from './shared/libs/config/index.js';
 
 function printHelp(): void {
   console.log(chalk.bold.cyan('Программа для подготовки данных для REST API сервера.'));
@@ -22,7 +21,7 @@ function printHelp(): void {
   console.log(chalk.bold('Команды:'));
   console.log(`${chalk.green('--version')}                      ${chalk.dim('выводит номер версии')}`);
   console.log(`${chalk.green('--help')}                         ${chalk.dim('печатает этот текст')}`);
-  console.log(`${chalk.green('--import <filepath> <login> <password> <host> <dbname> <salt>')} ${chalk.dim('импортирует данные в MongoDB')}`);
+  console.log(`${chalk.green('--import <filepath>')}            ${chalk.dim('импортирует данные в MongoDB')}`);
   console.log(`${chalk.green('--generate <n> <path> <url>')}    ${chalk.dim('генерирует произвольное количество тестовых данных')}`);
 }
 
@@ -38,24 +37,28 @@ function printVersion(): void {
 }
 
 async function handleImport(args: string[]): Promise<void> {
-  const [filepath, login, password, host, dbName, salt] = args;
+  const [filepath] = args;
 
-  if (args.length !== 6 || args.some((arg) => !arg)) {
-    console.error(
-      chalk.red('Ошибка: ожидаются аргументы <filepath> <login> <password> <host> <dbname> <salt>.')
-    );
+  if (args.length !== 1 || !filepath) {
+    console.error(chalk.red('Ошибка: используйте --import <filepath>.'));
     process.exitCode = 1;
     return;
   }
 
-  const databaseClient = restContainer.get<DatabaseClient>(
-    Component.DatabaseClient
-  );
+  const config = restContainer.get<RestConfig>(Component.Config);
+  const databaseClient = restContainer.get<DatabaseClient>(Component.DatabaseClient);
 
   let isConnected = false;
 
   try {
-    const uri = getMongoURI(login, password, host, 27017, dbName);
+    const uri = getMongoURI(
+      config.get('dbUser'),
+      config.get('dbPassword'),
+      config.get('dbHost'),
+      config.get('dbPort'),
+      config.get('dbName'),
+    );
+
     await databaseClient.connect(uri);
     isConnected = true;
 
@@ -67,7 +70,7 @@ async function handleImport(args: string[]): Promise<void> {
     const importedCount = await readOffersFromFileStream(filepath, async (offer) => {
       const user = await userService.findOrCreate({
         ...offer.author,
-        password: createSHA256(randomBytes(32).toString('hex'), salt),
+        password: createSHA256(randomBytes(32).toString('hex'), config.get('salt')),
       });
 
       await offerService.create({

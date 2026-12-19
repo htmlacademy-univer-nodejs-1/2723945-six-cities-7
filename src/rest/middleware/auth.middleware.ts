@@ -9,7 +9,7 @@ export class AuthMiddleware implements Middleware {
   constructor(
     private readonly tokenService: TokenService,
     private readonly userService: UserService,
-  ) { }
+  ) {}
 
   public async execute(
     req: Request,
@@ -24,23 +24,26 @@ export class AuthMiddleware implements Middleware {
       );
     }
 
+    let userId: string;
+
     try {
       const token = authorization.slice(7);
-      const userId = await this.tokenService.verifyToken(token);
-      const user = await this.userService.findById(userId);
-
-      if (!user) {
-        return next(
-          new HttpError(StatusCodes.UNAUTHORIZED, 'Unauthorized'),
-        );
-      }
-
-      res.locals.user = user;
-      return next();
+      userId = await this.tokenService.verifyToken(token);
     } catch {
       return next(
         new HttpError(StatusCodes.UNAUTHORIZED, 'Invalid token'),
       );
     }
+
+    const user = await this.userService.findById(userId);
+
+    if (!user) {
+      return next(
+        new HttpError(StatusCodes.UNAUTHORIZED, 'Unauthorized'),
+      );
+    }
+
+    res.locals.user = user;
+    return next();
   }
 }
